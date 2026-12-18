@@ -30,8 +30,13 @@ from backend.user_auth import (
 )
 
 from backend.password_reset import generate_otp, otp_expiry
-from backend.email_sender import send_otp_email
+from backend.email_sender import send_otp_email, _load_local_env
 from datetime import datetime
+import hmac
+import os
+
+# Pick up local .env values (Streamlit Cloud injects secrets as env vars).
+_load_local_env()
 
 
 # =========================================================
@@ -462,7 +467,14 @@ def show_auth_page():
         if st.button("Sign In", key="sign_in_button", use_container_width=True):
             clean_value = login_value.strip()
 
-            if clean_value == "admin" and password == "CareerMatch@2026":
+            # Admin password comes from the environment / Streamlit secrets.
+            # If CAREERMATCH_ADMIN_PASSWORD is not set, admin login is disabled.
+            admin_password = os.getenv("CAREERMATCH_ADMIN_PASSWORD", "")
+            if (
+                clean_value == "admin"
+                and admin_password
+                and hmac.compare_digest(password, admin_password)
+            ):
                 st.session_state.logged_in = True
                 st.session_state.username = "admin"
                 st.session_state.role = "admin"
